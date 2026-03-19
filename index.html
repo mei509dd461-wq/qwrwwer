@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>以闪亮之名记录-MOMO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { primary: '#6366f1', secondary: '#10b981', accent: '#f59e0b', danger: '#ef4444', cloud: '#3b82f6' },
+                    borderRadius: { '2xl': '1rem', '3xl': '1.5rem' }
+                }
+            }
+        }
+    </script>
+    <style type="text/css">
+        body { background: #f8fafc; color: #1e293b; -webkit-tap-highlight-color: transparent; font-family: -apple-system, system-ui, sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .part-grid { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; width: 100% !important; }
+        @media (min-width: 640px) { .part-grid { grid-template-columns: repeat(auto-fill, 110px) !important; gap: 12px !important; } }
+        .part-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px; display: flex; flex-direction: column; align-items: center; position: relative; }
+        .part-img-box { width: 100%; aspect-ratio: 1/1; background: #f8fafc; border-radius: 6px; overflow: hidden; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; border: 1px solid #f1f5f9; }
+        .part-img-box img { width: 100%; height: 100%; object-fit: cover; }
+        .is-owned { border: 1.5px solid #10b981 !important; background: #f0fdf4 !important; }
+        .custom-check { width: 100%; height: 24px; border-radius: 4px; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; cursor: pointer; color: transparent; font-size: 10px; }
+        .check-owned.active { background: #10b981; border-color: #10b981; color: white; }
+        .check-dyed.active { background: #ef4444; border-color: #ef4444; color: white; }
+        .part-label { font-size: 9px; font-weight: 700; color: #64748b; text-align: center; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 3px;}
+        .group-tag { @apply px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-500 text-[11px] font-bold transition-all flex items-center gap-2 cursor-pointer; }
+        .group-tag.active { @apply border-secondary bg-secondary text-white shadow-md shadow-secondary/20; }
+        .action-btn { @apply w-8 h-8 flex items-center justify-center rounded-md border border-slate-100 bg-white text-slate-400 transition-all text-[11px]; }
+        #save-status { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2000; display: none; }
+        .profile-card { background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); position: relative; overflow: hidden; }
+        .profile-bg-layer { position: absolute; inset: 0; z-index: 0; }
+        .profile-bg-img { width: 100%; height: 100%; object-fit: cover; filter: blur(15px) brightness(0.9); transform: scale(1.1); }
+        .profile-bg-overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.15); backdrop-filter: blur(5px); }
+        .status-tag-full { @apply bg-red-500 text-white text-[8px] px-1.5 py-0.5 rounded font-black ml-1 flex items-center shadow-sm whitespace-nowrap; }
+        .status-tag-vane { @apply bg-green-500 text-white text-[8px] px-1.5 py-0.5 rounded font-black ml-1 flex items-center shadow-sm whitespace-nowrap; }
+        .vane-input { width: 1.5rem; background: transparent; outline: none; font-weight: 900; font-size: 11px; text-align: center; }
+        .vane-input::-webkit-inner-spin-button, .vane-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .feather-left { mask-image: linear-gradient(to right, transparent 0%, black 100%); -webkit-mask-image: linear-gradient(to right, transparent 0%, black 100%); }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; width: 100%; }
+        @media (min-width: 768px) { .stats-grid { grid-template-columns: repeat(6, 1fr); } }
+        .stats-item { display: flex; flex-direction: column; justify-content: center; position: relative; padding-left: 8px; border-left: 1px solid rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body class="pb-6 custom-scrollbar">
+
+    <div id="save-status" class="bg-black/70 text-white px-3 py-1 rounded-full text-[9px] font-bold items-center gap-2 backdrop-blur-md">
+        <div class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></div> <span id="save-text">已同步</span>
+    </div>
+
+    <div class="max-w-4xl mx-auto px-2 py-3 sm:py-6">
+        <!-- 个人资料卡 -->
+        <div class="mb-2 p-5 rounded-2xl profile-card text-white shadow-lg relative overflow-hidden">
+            <div class="profile-bg-layer">
+                <img id="card-bg-img" class="profile-bg-img hidden" src="">
+                <div class="profile-bg-overlay"></div>
+            </div>
+            <div class="relative z-10 flex items-center gap-4">
+                <div class="relative w-16 h-16 shrink-0">
+                    <div class="w-full h-full rounded-full border-2 border-white/30 overflow-hidden bg-white/10" onclick="goHome()">
+                        <img id="user-avatar" src="" class="w-full h-full object-cover hidden">
+                        <div id="avatar-placeholder" class="w-full h-full flex items-center justify-center"><i class="fa fa-user text-xl opacity-40"></i></div>
+                    </div>
+                    <button onclick="uploadAvatar()" class="absolute -bottom-1 -right-1 w-6 h-6 bg-white text-primary rounded-full flex items-center justify-center shadow-sm"><i class="fa fa-pencil text-[10px]"></i></button>
+                </div>
+                <div class="flex-1">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2" onclick="goHome()">
+                        <h2 id="user-name" class="text-xl font-black truncate max-w-[150px] drop-shadow-md" ondblclick="editProfile('name')">新玩家</h2>
+                        <div class="flex gap-2 items-center">
+                            <span class="text-xs font-black bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-lg cursor-pointer" onclick="editProfile('level')">Lv.<span id="user-level">1</span></span>
+                            <div onclick="editProfile('spent')" class="cursor-pointer bg-black/20 backdrop-blur-md px-2.5 py-1 rounded-lg text-xs font-black">￥<b id="user-spent">0</b></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 按钮组 -->
+        <div class="flex flex-wrap gap-2 mb-4 px-1">
+            <button onclick="uploadBg()" class="w-9 h-9 bg-white border border-slate-200 text-slate-500 rounded-xl flex items-center justify-center shadow-sm"><i class="fa fa-picture-o text-sm"></i></button>
+            <button onclick="runGlobalCompression()" class="w-9 h-9 bg-amber-500 text-white rounded-xl flex items-center justify-center shadow-sm"><i class="fa fa-compress text-sm"></i></button>
+            <button onclick="exportData()" class="w-9 h-9 bg-white border border-slate-200 text-slate-500 rounded-xl flex items-center justify-center shadow-sm"><i class="fa fa-download text-sm"></i></button>
+            <button onclick="triggerImport()" class="w-9 h-9 bg-white border border-slate-200 text-slate-500 rounded-xl flex items-center justify-center shadow-sm"><i class="fa fa-upload text-sm"></i></button>
+            <button onclick="saveAsImage()" class="w-9 h-9 bg-secondary text-white rounded-xl flex items-center justify-center shadow-sm"><i class="fa fa-camera text-sm"></i></button>
+            <button onclick="openSyncModal()" class="w-9 h-9 bg-cloud text-white rounded-xl flex items-center justify-center shadow-sm"><i class="fa fa-cloud-upload text-sm"></i></button>
+            <button onclick="clearAllData()" class="px-4 h-9 bg-red-500 text-white rounded-xl text-[10px] font-black ml-auto shadow-sm uppercase">清空</button>
+        </div>
+
+        <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100 min-h-[400px]">
+            <div id="group-bar" class="flex flex-wrap gap-2 mb-4 items-center border-b border-slate-50 pb-2"></div>
+            
+            <!-- 卡池统计栏 -->
+            <div id="active-pool-bar" class="mb-4 hidden">
+                <div onclick="openPoolPicker()" class="flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 bg-primary/10 rounded-lg flex items-center justify-center text-primary text-xs"><i class="fa fa-th-large"></i></div>
+                        <span id="active-pool-name" class="text-sm font-black text-slate-700">正在浏览...</span>
+                    </div>
+                    <i class="fa fa-chevron-down text-slate-300 text-[10px]"></i>
+                </div>
+            </div>
+            <div id="pool-stats-bar" class="mb-4 hidden">
+                <div class="bg-slate-50/80 border border-slate-100 rounded-2xl p-4 flex flex-col gap-4 shadow-sm text-center">
+                    <div class="stats-grid">
+                        <div class="stats-item !border-none">
+                            <p class="text-[9px] text-slate-400 font-bold uppercase mb-0.5 tracking-tighter">投入抽数</p>
+                            <input type="number" id="current-pool-pulls" onchange="updatePoolPulls(this.value)" class="w-full bg-transparent font-black text-primary text-sm outline-none text-center" value="0">
+                        </div>
+                        <div class="stats-item">
+                            <p class="text-[9px] text-slate-400 font-bold uppercase mb-0.5 tracking-tighter">钻石消耗</p>
+                            <div class="font-black text-sm text-slate-700 truncate"><span id="current-pool-diamonds">0</span></div>
+                        </div>
+                        <div class="stats-item">
+                            <p class="text-[9px] text-amber-600/70 font-bold uppercase mb-0.5 tracking-tighter">抽数金额</p>
+                            <div class="font-black text-sm text-amber-600 truncate">￥<span id="current-pool-pull-money">0</span></div>
+                        </div>
+                        <div class="stats-item">
+                            <p class="text-[9px] text-slate-400 font-bold uppercase mb-0.5 tracking-tighter">单价建议</p>
+                            <input type="number" id="current-pool-unit-price" onchange="updatePoolPrice(this.value)" class="w-full bg-transparent font-black text-secondary text-sm outline-none text-center" value="0">
+                        </div>
+                        <div class="stats-item">
+                            <p class="text-[9px] text-blue-600/70 font-bold uppercase mb-0.5 tracking-tighter">预估总计</p>
+                            <div class="font-black text-sm text-blue-600 truncate">￥<span id="current-pool-total-money">0</span></div>
+                        </div>
+                        <div class="stats-item">
+                            <p class="text-[9px] text-slate-400 font-bold uppercase mb-0.5 tracking-tighter">已收部件</p>
+                            <div class="font-black text-sm text-primary truncate"><span id="pool-total-owned-parts">0</span> 件</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between border-t border-slate-100 pt-3 px-2">
+                        <span class="text-[8px] text-slate-300 font-black uppercase tracking-widest italic">Inventory Structure</span>
+                        <button onclick="addSuit()" class="px-5 py-2.5 bg-primary text-white rounded-xl font-black text-[11px] shadow-md flex items-center gap-2 active:scale-95 transition-all">
+                            <i class="fa fa-plus-circle"></i> 新增套装
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="main-content" class="space-y-6"></div>
+        </div>
+    </div>
+
+    <!-- 弹窗合集 -->
+    <div id="pool-picker-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[1500] hidden flex-col justify-end sm:justify-center p-0 sm:p-6">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-h-[85vh] w-full max-w-xl mx-auto flex flex-col overflow-hidden shadow-2xl">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white">
+                <h3 class="font-black text-slate-800">卡池仓库</h3>
+                <button onclick="closePoolPicker()" class="w-8 h-8 flex items-center justify-center bg-slate-50 rounded-full text-slate-400"><i class="fa fa-times text-xs"></i></button>
+            </div>
+            <div id="pool-grid" class="p-4 overflow-y-auto custom-scrollbar flex-1 bg-slate-50 grid grid-cols-1 sm:grid-cols-2 gap-3 pb-16"></div>
+            <div class="p-4 bg-white border-t border-slate-100 shadow-inner"><button onclick="addPool()" class="w-full py-3 bg-slate-900 text-white rounded-xl font-black text-xs uppercase tracking-widest">+ 创建新卡池</button></div>
+        </div>
+    </div>
+
+    <!-- 云同步弹窗（带服务器通行证） -->
+    <div id="sync-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] hidden items-center justify-center p-6 text-center">
+        <div class="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl">
+            <div class="w-16 h-16 bg-cloud/10 text-cloud rounded-full flex items-center justify-center mx-auto mb-4"><i class="fa fa-cloud text-2xl"></i></div>
+            <h3 class="font-black mb-2 text-slate-800 text-base">多端同步</h3>
+            <div id="size-info-container"></div>
+            
+            <div class="space-y-3 mb-4">
+                <input type="text" id="sync-key" placeholder="输入同步码(识别数据)" class="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-center focus:outline-cloud">
+                <input type="password" id="server-pw" placeholder="输入服务器通行证(安全密码)" class="w-full p-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-center focus:outline-red-400">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="cloudSync('upload')" class="py-3 bg-cloud text-white rounded-2xl font-bold text-[11px] shadow-lg shadow-cloud/20">上传至云端</button>
+                <button onclick="cloudSync('download')" class="py-3 bg-secondary text-white rounded-2xl font-bold text-[11px] shadow-lg shadow-secondary/20">从云端拉取</button>
+            </div>
+            <button onclick="closeSyncModal()" class="mt-4 text-slate-300 font-bold text-[10px] uppercase tracking-widest">取消</button>
+        </div>
+    </div>
+
+    <!-- 其他功能弹窗保持不变 -->
+    <div id="import-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[2000] hidden items-center justify-center p-6 text-center">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">
+            <h3 class="font-black mb-4 text-slate-800 text-base">导入备份数据</h3>
+            <p class="text-slate-400 mb-6 px-2 text-[11px] leading-relaxed italic text-center">结构同步：仅同步清单结构（新卡池/套装），进度数据将保持你本地现有的。</p>
+            <button onclick="processImport('smart')" class="w-full py-4 bg-primary text-white rounded-xl font-bold mb-3 text-sm">结构同步 (保持进度)</button>
+            <button onclick="processImport('full')" class="w-full py-3.5 bg-slate-800 text-white rounded-xl font-bold mb-6 text-sm">完全覆盖 (原有数据)</button>
+            <button onclick="closeImportModal()" class="text-slate-400 font-bold">取消</button>
+        </div>
+    </div>
+
+    <div id="group-picker-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] hidden flex-col justify-end sm:justify-center p-0 sm:p-6">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-h-[70vh] w-full max-w-xs mx-auto flex flex-col overflow-hidden">
+            <div id="group-move-list" class="p-2 overflow-y-auto space-y-1 bg-slate-50 flex-1 text-center pt-8"></div>
+            <button onclick="closeGroupPicker()" class="w-full py-4 text-slate-400 font-bold text-xs uppercase">取消</button>
+        </div>
+    </div>
+
+    <div id="move-suit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] hidden items-center justify-center p-6">
+        <div class="bg-white rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl">
+            <div id="move-pool-list" class="p-4 space-y-2 max-h-[300px] overflow-y-auto custom-scrollbar"></div>
+            <button onclick="closeMoveModal()" class="w-full py-4 text-slate-400 font-bold text-xs">取消</button>
+        </div>
+    </div>
+
+    <input type="file" id="file-input" class="hidden" accept=".json">
+
+    <script>
+        const DB_NAME = 'EzShiningDB_v10_1';
+        const STORE_NAME = 'AppData';
+        const DIAMOND_PER_PULL = 118;
+        const SYNC_URL = "https://ishanliangs.mei509461.workers.dev";
+        
+        let appData = { 
+            profile: { name: "新玩家", level: 1, avatar: "", bgImage: "", dashImage: "", spent: 0, fashionCount: 0, colorCards: 0, whiteDiamonds: 0, purpleDiamonds: 0, signature: "点击此处编辑个性签名..." }, 
+            groups: [{id: 1, name: "默认分组"}], 
+            cardPools: [] 
+        };
+        let currentGroupId = null, currentPoolId = null, db = null, isDataLoaded = false, importTempData = null, movingPoolIdTemp = null, movingSuitId = null, batchSelection = { suitId: null, selectedIds: [] };
+        let suitSearchQuery = "", suitSortType = "id-asc";
+
+        // 容量检测逻辑
+        function getAppDataSize() { const str = JSON.stringify(appData); const sizeInBytes = new TextEncoder().encode(str).length; return (sizeInBytes / 1024 / 1024).toFixed(2); }
+
+        function openSyncModal() {
+            const size = getAppDataSize();
+            const color = size > 20 ? 'text-red-500' : 'text-cloud';
+            document.getElementById('size-info-container').innerHTML = `<div class="mb-4 p-3 bg-slate-50 rounded-2xl border border-slate-100 text-center"><p class="text-[9px] text-slate-400 font-black uppercase mb-1">当前云端负荷</p><p class="text-xl font-black ${color}">${size} <span class="text-[10px] text-slate-300">/ 25.00 MB</span></p></div>`;
+            document.getElementById('sync-key').value = localStorage.getItem('ez_sync_key') || "";
+            document.getElementById('server-pw').value = localStorage.getItem('ez_server_pw') || "";
+            document.getElementById('sync-modal').classList.replace('hidden', 'flex');
+        }
+        function closeSyncModal() { document.getElementById('sync-modal').classList.replace('flex', 'hidden'); }
+        function closeImportModal() { document.getElementById('import-modal').classList.replace('flex', 'hidden'); }
+
+        async function cloudSync(type) {
+            const key = document.getElementById('sync-key').value.trim();
+            const pw = document.getElementById('server-pw').value.trim();
+            if (key.length < 5) return alert("同步码至少5位");
+            if (!pw) return alert("请输入服务器通行证");
+            
+            localStorage.setItem('ez_sync_key', key);
+            localStorage.setItem('ez_server_pw', pw);
+
+            const btn = event.target; const originalText = btn.innerText;
+            btn.innerText = "传输中..."; btn.disabled = true;
+
+            try {
+                if (type === 'upload') {
+                    const res = await fetch(`${SYNC_URL}/sync?key=${key}`, { 
+                        method: 'POST', 
+                        body: JSON.stringify(appData),
+                        headers: { 'X-Server-PW': pw }
+                    });
+                    if (res.status === 401) alert("通行证错误！拒绝访问服务器。");
+                    else if (res.ok) alert("同步成功！");
+                    else alert("服务器异常");
+                } else {
+                    const res = await fetch(`${SYNC_URL}/sync?key=${key}`, {
+                        headers: { 'X-Server-PW': pw }
+                    });
+                    if (res.status === 401) alert("通行证错误！");
+                    else if (res.ok) {
+                        const data = await res.json();
+                        if (confirm("已拉取最新数据，覆盖本地吗？")) { appData = data; await saveToDB(); location.reload(); }
+                    } else alert("未发现云端数据");
+                }
+            } catch (err) { alert("网络错误，请检查 GitHub 链接或云端设置"); }
+            finally { btn.innerText = originalText; btn.disabled = false; }
+        }
+
+        async function openDB() { return new Promise((resolve) => { const request = indexedDB.open(DB_NAME, 1); request.onupgradeneeded = (e) => { const db = e.target.result; if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME); }; request.onsuccess = (e) => resolve(e.target.result); }); }
+        async function saveToDB() { if (!isDataLoaded || !db) return; document.getElementById('save-status').style.display = 'flex'; const transaction = db.transaction([STORE_NAME], 'readwrite'); const store = transaction.objectStore(STORE_NAME); store.put(JSON.parse(JSON.stringify(appData)), 'main_state'); return new Promise((resolve) => { transaction.oncomplete = () => { setTimeout(() => document.getElementById('save-status').style.display = 'none', 800); resolve(); }; }); }
+        async function init() { db = await openDB(); const transaction = db.transaction([STORE_NAME], 'readonly'); const request = transaction.objectStore(STORE_NAME).get('main_state'); request.onsuccess = () => { if (request.result) appData = request.result; goHome(); isDataLoaded = true; }; }
+
+        function goHome() { currentPoolId = null; currentGroupId = null; render(false); }
+        function switchGroup(id) { currentGroupId = Number(id); currentPoolId = null; suitSearchQuery = ""; render(); }
+        function selectPoolAndNavigate(pid) { currentPoolId = Number(pid); const pool = appData.cardPools.find(p => p.id === currentPoolId); if(pool) currentGroupId = Number(pool.groupId); render(); }
+
+        function render(shouldSave = true) {
+            renderProfile(); renderGroups(); 
+            if (currentPoolId) {
+                document.getElementById('active-pool-bar').classList.remove('hidden'); renderActivePool(); renderSuits(); 
+            } else if (currentGroupId) {
+                document.getElementById('active-pool-bar').classList.add('hidden'); document.getElementById('pool-stats-bar').classList.add('hidden'); renderGroupSuits();
+            } else {
+                document.getElementById('active-pool-bar').classList.add('hidden'); document.getElementById('pool-stats-bar').classList.add('hidden'); renderDashboard();
+            }
+            initSortable(); if (shouldSave) saveToDB();
+        }
+
+        function renderProfile() {
+            const p = appData.profile;
+            document.getElementById('user-name').innerText = p.name; document.getElementById('user-level').innerText = p.level;
+            document.getElementById('user-spent').innerText = (p.spent || 0).toLocaleString();
+            if (p.avatar) { document.getElementById('user-avatar').src = p.avatar; document.getElementById('user-avatar').style.display = 'block'; document.getElementById('avatar-placeholder').style.display = 'none'; }
+            const bgImgEl = document.getElementById('card-bg-img'); if (p.bgImage) { bgImgEl.src = p.bgImage; bgImgEl.classList.remove('hidden'); } else { bgImgEl.classList.add('hidden'); }
+        }
+
+        function renderDashboard() {
+            const p = appData.profile; const container = document.getElementById('main-content');
+            container.innerHTML = `
+                <div class="py-4 space-y-6">
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div class="aspect-square bg-white shadow-sm p-4 rounded-3xl border border-slate-100 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all" onclick="editProfile('fashionCount')"><p class="text-xs text-red-500 font-black mb-2 uppercase tracking-tight">时装数量</p><div class="flex items-end justify-center gap-1"><span class="text-3xl font-black">${p.fashionCount || 0}</span><span class="text-slate-300 text-xs mb-1">件</span></div></div>
+                        <div class="aspect-square bg-white shadow-sm p-4 rounded-3xl border border-slate-100 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all" onclick="editProfile('colorCards')"><p class="text-xs text-orange-500 font-black mb-2 uppercase tracking-tight">潮流色卡</p><div class="flex items-end justify-center gap-1"><span class="text-3xl font-black">${p.colorCards || 0}</span><span class="text-slate-300 text-xs mb-1">张</span></div></div>
+                        <div class="aspect-square bg-white shadow-sm p-4 rounded-3xl border border-slate-100 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all" onclick="editProfile('whiteDiamonds')"><p class="text-xs text-blue-500 font-black mb-2 uppercase tracking-tight text-center leading-tight">白钻数量</p><div class="flex items-end justify-center gap-1"><span class="text-3xl font-black">${p.whiteDiamonds || 0}</span><span class="text-slate-300 text-xs mb-1">钻</span></div></div>
+                        <div class="aspect-square bg-white shadow-sm p-4 rounded-3xl border border-slate-100 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all" onclick="editProfile('purpleDiamonds')"><p class="text-xs text-green-600 font-black mb-2 uppercase tracking-tight text-center leading-tight">紫钻数量</p><div class="flex items-end justify-center gap-1"><span class="text-3xl font-black">${p.purpleDiamonds || 0}</span><span class="text-slate-300 text-xs mb-1">钻</span></div></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm min-h-[100px] flex flex-col justify-center text-center cursor-pointer" onclick="editProfile('signature')"><p class="text-sm font-bold text-slate-600 italic leading-relaxed">"${p.signature || '点击编辑个签'}"</p></div>
+                    <div class="relative mt-4 group">
+                        <div class="w-full aspect-[21/9] rounded-3xl overflow-hidden bg-slate-50 border border-slate-100 relative cursor-pointer shadow-sm" onclick="uploadDashImg()">
+                            ${p.dashImage ? `<img src="${p.dashImage}" class="w-full h-full object-cover">` : `<div class="w-full h-full flex flex-col items-center justify-center text-slate-200"><i class="fa fa-picture-o text-3xl mb-2"></i><span class="text-[10px] font-bold">装饰图</span></div>`}
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        // --- 重点：套装概览渲染逻辑 (格式：12/12 | 标 4 / 22 全齐 全拓) ---
+        function renderGroupSuits() {
+            const container = document.getElementById('main-content'); const groupName = appData.groups.find(g => Number(g.id) === Number(currentGroupId))?.name;
+            container.innerHTML = `
+                <div class="flex flex-col sm:flex-row gap-3 mb-4 items-center">
+                    <h4 class="text-xs font-black text-slate-400 px-1 uppercase tracking-widest flex-1">${groupName} / 套装概览</h4>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <div class="relative flex-1 sm:w-48"><i class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-300 text-[10px]"></i><input type="text" placeholder="搜索套装..." value="${suitSearchQuery}" oninput="suitSearchQuery=this.value; renderGroupSuitsContent()" class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] focus:outline-none"></div>
+                        <select onchange="suitSortType=this.value; renderGroupSuitsContent()" class="bg-slate-50 border border-slate-200 rounded-xl text-[11px] px-2 font-bold focus:outline-none"><option value="id-asc">顺序</option><option value="id-desc">倒序</option></select>
+                    </div>
+                </div>
+                <div id="suit-list-container" class="space-y-2.5"></div>`;
+            renderGroupSuitsContent();
+        }
+
+        function renderGroupSuitsContent() {
+            const listContainer = document.getElementById('suit-list-container'); if(!listContainer) return;
+            let relevantPools = appData.cardPools.filter(p => Number(p.groupId) === Number(currentGroupId));
+            if(suitSortType === 'id-desc') relevantPools = [...relevantPools].reverse();
+            let groupDisplayItems = [];
+            relevantPools.forEach(pool => {
+                let poolSuits = pool.suits.filter(s => !s.name.includes("分解"));
+                if (poolSuits.length === 0) groupDisplayItems.push({ isPlaceholder: true, poolName: pool.name, poolId: pool.id });
+                else poolSuits.forEach(suit => { if(!suitSearchQuery.trim() || suit.name.toLowerCase().includes(suitSearchQuery.toLowerCase())) groupDisplayItems.push({ ...suit, poolName: pool.name, poolId: pool.id }); });
+            });
+            if (groupDisplayItems.length === 0) { listContainer.innerHTML = `<div class="py-20 flex flex-col items-center justify-center text-slate-300 gap-4"><p class="text-[10px] font-black tracking-widest uppercase opacity-40 italic">Empty Space</p><button onclick="addPool()" class="px-6 py-2.5 bg-primary text-white rounded-xl text-[10px] font-black shadow-xl">新建卡池</button></div>`; return; }
+            
+            listContainer.innerHTML = groupDisplayItems.map(item => {
+                if (item.isPlaceholder) return `<div onclick="selectPoolAndNavigate(${item.poolId})" class="relative overflow-hidden bg-slate-50 border border-dashed border-slate-200 rounded-2xl flex items-center h-16 cursor-pointer"><div class="px-4"><div class="text-[8px] font-black text-slate-300 uppercase tracking-tighter">新卡池 (待添加)</div><div class="text-sm font-bold text-slate-400">${item.poolName}</div></div></div>`;
+                
+                const total = item.parts.length, owned = item.parts.filter(p => p.checked).length, dyed = item.parts.filter(p => p.dyed).length;
+                const vOwned = item.vaneOwned || 0, vTotal = item.vaneTotal || 0;
+                const isFullSet = total > 0 && owned === total, isFullVane = total > 0 && dyed === total;
+
+                return `
+                <div class="relative overflow-hidden bg-white border border-slate-100 rounded-2xl shadow-sm flex items-center h-24">
+                    <div onclick="selectPoolAndNavigate(${item.poolId})" class="w-2/3 px-3 min-w-0 cursor-pointer">
+                        <div class="text-[8px] font-black text-primary/60 uppercase mb-0.5 tracking-tighter truncate">${item.poolName}</div>
+                        <div class="text-sm font-black text-slate-700 truncate mb-1.5">${item.name}</div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <div class="bg-slate-50 px-2 py-0.5 rounded-lg text-[10px] font-bold text-slate-500 border border-slate-100/50 flex items-center gap-1">
+                                <span>${owned}/${total}</span>
+                                <span class="text-slate-200">|</span>
+                                <span class="text-slate-300">标</span>
+                                <span class="${vOwned > 0 ? 'text-primary' : 'text-slate-400'}">${vOwned} / ${vTotal}</span>
+                            </div>
+                            ${isFullSet ? `<span class="status-tag-full">全齐</span>` : ''}
+                            ${isFullVane ? `<span class="status-tag-vane">全拓</span>` : ''}
+                        </div>
+                    </div>
+                    <div onclick="event.stopPropagation(); uploadSuitCover(${item.poolId}, ${item.id})" class="w-1/3 h-full bg-slate-50 overflow-hidden cursor-pointer relative">
+                        ${item.cover ? `<img src="${item.cover}" class="w-full h-full object-cover feather-left">` : `<div class="w-full h-full flex items-center justify-center text-slate-200 text-[8px] font-bold">COVER</div>`}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // --- 核心保留功能：上传封面、拖拽初始化、统计、导入逻辑 ---
+        async function uploadSuitCover(poolId, suitId) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { const p = appData.cardPools.find(p => p.id === poolId); const s = p.suits.find(s => s.id === suitId); s.cover = await compressImage(ev.target.result, 320, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
+        function addPool() { const n = prompt("卡池名:"); if(n) { const id = Date.now(); const gid = Number(currentGroupId || appData.groups[0].id); appData.cardPools.push({ id, name: n, groupId: gid, pulls: 0, unitPrice: 0, suits: [] }); currentPoolId = id; render(); } }
+        function initSortable() { const gb = document.getElementById('group-bar'); if(gb) new Sortable(gb, { animation: 150, delay: 1500, delayOnTouchOnly: true, onEnd: () => { const ids = Array.from(gb.querySelectorAll('.group-tag')).map(el => parseInt(el.dataset.id)); appData.groups.sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id)); saveToDB(); }}); if (currentPoolId && !batchSelection.suitId) document.querySelectorAll('.part-grid').forEach(el => { new Sortable(el, { animation: 150, delay: 1500, delayOnTouchOnly: true, onEnd: () => { const sid = parseInt(el.dataset.suitId), s = appData.cardPools.find(p => p.id === currentPoolId).suits.find(x => x.id === sid), ids = Array.from(el.children).map(c => parseInt(c.dataset.partId)); s.parts.sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id)); saveToDB(); }}); }); }
+        function renderGroups() { const bar = document.getElementById('group-bar'); bar.innerHTML = `<div class="group-tag ${(!currentPoolId && !currentGroupId) ? 'active' : ''}" onclick="goHome()"><i class="fa fa-home"></i></div>` + appData.groups.map(g => `<div class="group-tag ${Number(g.id) === Number(currentGroupId) ? 'active' : ''}" data-id="${g.id}" onclick="switchGroup(${g.id})"><span>${g.name}</span>${Number(g.id) === Number(currentGroupId) ? `<i class="fa fa-trash-o opacity-20" onclick="deleteGroup(${g.id}, event)"></i>` : ''}</div>`).join('') + `<button onclick="addGroup()" class="w-7 h-7 bg-slate-100 rounded-lg text-slate-400">+</button>`; }
+        function renderActivePool() { const p = appData.cardPools.find(x => x.id === currentPoolId); if (p) { document.getElementById('pool-stats-bar').classList.remove('hidden'); document.getElementById('active-pool-name').innerText = p.name; const pl = p.pulls || 0; document.getElementById('current-pool-pulls').value = pl; document.getElementById('current-pool-diamonds').innerText = (pl * DIAMOND_PER_PULL).toLocaleString(); document.getElementById('current-pool-pull-money').innerText = (pl * 6).toLocaleString(); const up = p.unitPrice || 0; document.getElementById('current-pool-unit-price').value = up; const tp = p.suits.reduce((s, x) => s + (x.parts ? x.parts.length : 0), 0); document.getElementById('current-pool-total-money').innerText = (up * tp).toLocaleString(); document.getElementById('pool-total-owned-parts').innerText = p.suits.reduce((s, x) => s + (x.parts ? x.parts.filter(pt => pt.checked).length : 0), 0); } }
+        function triggerImport() { document.getElementById('file-input').click(); }
+        document.getElementById('file-input').onchange = (e) => { const rd = new FileReader(); rd.onload = (ev) => { try { importTempData = JSON.parse(ev.target.result); document.getElementById('import-modal').classList.replace('hidden', 'flex'); } catch(err) { alert("文件错误"); } e.target.value = ''; }; rd.readAsText(e.target.files[0]); };
+        async function processImport(mode) {
+            if (mode === 'smart') {
+                const poolP = new Map(); const suitP = new Map(); const partP = new Map();
+                appData.cardPools.forEach(p => { poolP.set(p.name, { pulls: p.pulls || 0, unitPrice: p.unitPrice || 0 }); p.suits.forEach(s => { const k = `${p.name}|${s.name}`; suitP.set(k, { vO: s.vaneOwned, vT: s.vaneTotal, n: s.note, c: s.cover }); s.parts.forEach(pt => { partP.set(`${k}|${pt.name}`, { c: pt.checked, d: pt.dyed, i: pt.image }); }); }); });
+                const nD = JSON.parse(JSON.stringify(importTempData));
+                nD.cardPools.forEach(p => { if (poolP.has(p.name)) { const o = poolP.get(p.name); p.pulls = o.pulls; p.unitPrice = o.unitPrice; } p.suits.forEach(s => { const k = `${p.name}|${s.name}`; if (suitP.has(k)) { const o = suitP.get(k); s.vaneOwned = o.vO; s.vaneTotal = o.vT; s.note = o.n; s.cover = o.c; } s.parts.forEach(pt => { const pk = `${k}|${pt.name}`; if (partP.has(pk)) { const o = partP.get(pk); pt.checked = o.c; pt.dyed = o.d; if (!pt.image) pt.image = o.i; } }); }); });
+                nD.profile = JSON.parse(JSON.stringify(appData.profile)); appData = nD;
+            } else appData = JSON.parse(JSON.stringify(importTempData));
+            await saveToDB(); location.reload();
+        }
+
+        // 修改：深度清理逻辑保留，适配各处图片
+        async function runGlobalCompression() {
+            const bS = parseFloat(getAppDataSize()); if(!confirm("执行深度压缩？数据体积将进一步优化。")) return;
+            document.getElementById('save-status').style.display = 'flex'; document.getElementById('save-text').innerText = "清理中...";
+            let c = 0; if(appData.profile.avatar) { appData.profile.avatar = await compressImage(appData.profile.avatar, 180, 0.5); c++; }
+            if(appData.profile.bgImage) { appData.profile.bgImage = await compressImage(appData.profile.bgImage, 700, 0.5); c++; }
+            if(appData.profile.dashImage) { appData.profile.dashImage = await compressImage(appData.profile.dashImage, 800, 0.5); c++; }
+            for(let p of appData.cardPools) for(let s of p.suits) { if(s.cover) { s.cover = await compressImage(s.cover, 300, 0.5); c++; } for(let pt of s.parts) if(pt.image) { pt.image = await compressImage(pt.image, 180, 0.5); c++; } }
+            await saveToDB(); render(false); document.getElementById('save-status').style.display = 'none';
+            alert(`清理完成！处理图片：${c} 张。节省：${(bS - parseFloat(getAppDataSize())).toFixed(2)} MB`);
+        }
+
+        // 其余 UI 逻辑
+        function updatePoolPrice(v) { const p = appData.cardPools.find(x => x.id === currentPoolId); if(p) { p.unitPrice = parseFloat(v) || 0; render(); } }
+        function startMovePoolGroup(p) { movingPoolIdTemp = p; const l = document.getElementById('group-move-list'); l.innerHTML = appData.groups.map(g => `<div onclick="executeMovePool(${g.id})" class="p-4 bg-white border mb-2 rounded-2xl font-bold text-xs">${g.name}</div>`).join(''); document.getElementById('group-picker-modal').classList.replace('hidden', 'flex'); }
+        function executeMovePool(g) { const p = appData.cardPools.find(x => x.id === movingPoolIdTemp); p.groupId = Number(g); currentGroupId = Number(g); closeGroupPicker(); closePoolPicker(); render(); }
+        function closeGroupPicker() { document.getElementById('group-picker-modal').classList.replace('flex', 'hidden'); }
+        function updatePoolPulls(v) { const p = appData.cardPools.find(x => x.id === currentPoolId); if(p) { p.pulls = parseInt(v) || 0; render(); } }
+        function addGroup() { const n = prompt("分组名:"); if(n) { const id = Date.now(); appData.groups.push({ id, name: n }); switchGroup(id); } }
+        function deleteGroup(id, e) { e.stopPropagation(); if (appData.groups.length <= 1) return; if(confirm("删除分组？")) { appData.cardPools = appData.cardPools.filter(p => Number(p.groupId) !== Number(id)); appData.groups = appData.groups.filter(x => Number(x.id) !== Number(id)); goHome(); } }
+        function addSuit() { const p = appData.cardPools.find(x => x.id === currentPoolId); if(!p) return; const n = prompt("套装名:"); if(n) { p.suits.push({ id: Date.now(), name: n, note: '', remaining: 0, vaneOwned: 0, vaneTotal: 0, cover: null, parts: [] }); render(); } }
+        function addPart(sid) { const n = prompt("部件名 (支持换行批量):"); if(n) { const s = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === sid); n.split('\n').forEach((nm, i) => { if(nm.trim()) s.parts.push({ id: Date.now()+i, name: nm.trim(), checked: false, dyed: false, image: null }); }); render(); } }
+        function suitAction(s, t) { const tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === s); tg.parts.forEach(p => { if(t === 'check') p.checked = true; if(t === 'uncheck') p.checked = false; if(t === 'dye') p.dyed = true; if(t === 'undye') p.dyed = false; }); render(); }
+        function togglePart(s, p, k) { const tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === s).parts.find(x => x.id === p); tg[k] = !tg[k]; render(); }
+        function updateVane(sid, t, v) { const s = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === sid); if(t === 'owned') s.vaneOwned = parseInt(v) || 0; else s.vaneTotal = parseInt(v) || 0; render(); }
+        function toggleBatchMode(s) { batchSelection.suitId = s; batchSelection.selectedIds = []; render(false); }
+        function selectPartForBatch(p) { const idx = batchSelection.selectedIds.indexOf(p); if (idx > -1) batchSelection.selectedIds.splice(idx, 1); else batchSelection.selectedIds.push(p); render(false); }
+        function createSuitFromSelection() { if (batchSelection.selectedIds.length === 0) return; const n = prompt("新名:"); if (!n) return; const p = appData.cardPools.find(x => x.id === currentPoolId); const src = p.suits.find(s => s.id === batchSelection.suitId); const pts = src.parts.filter(x => batchSelection.selectedIds.includes(x.id)); src.parts = src.parts.filter(x => !batchSelection.selectedIds.includes(x.id)); p.suits.push({ id: Date.now(), name: n, note: `从 ${src.name} 拆分`, vaneOwned: 0, vaneTotal: 0, cover: null, parts: pts }); toggleBatchMode(null); render(); }
+        function deletePart(s, p) { if(confirm("删除部件？")) { const tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === s); tg.parts = tg.parts.filter(x => x.id !== p); render(); } }
+        function deleteSuit(s) { if(confirm("删除套装？")) { const p = appData.cardPools.find(x => x.id === currentPoolId); p.suits = p.suits.filter(x => x.id !== s); render(); } }
+        function deletePool(id) { if(confirm("删除卡池？")) { appData.cardPools = appData.cardPools.filter(x => x.id !== id); if (currentPoolId === id) currentPoolId = null; closePoolPicker(); render(); } }
+        async function compressImage(b, w=300, q=0.8) { return new Promise((r) => { if(!b || !b.startsWith('data')) return r(b); const i = new Image(); i.src = b; i.onload = () => { const c = document.createElement('canvas'); let cw = i.width, ch = i.height; if (cw > w) { ch = (w / cw) * ch; cw = w; } c.width = cw; c.height = ch; const x = c.getContext('2d'); x.drawImage(i, 0, 0, cw, ch); r(c.toDataURL('image/jpeg', q)); }; }); }
+        async function uploadImg(s, p) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { const tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === s).parts.find(x => x.id === p); tg.image = await compressImage(ev.target.result, 180, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
+        function exportData() { const b = new Blob([JSON.stringify(appData)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `Backup_${new Date().toLocaleDateString()}.json`; a.click(); }
+        async function clearAllData() { if(confirm("清空全部？")) { const tx = db.transaction([STORE_NAME], 'readwrite'); tx.objectStore(STORE_NAME).clear(); location.reload(); } }
+        function editProfile(k) { const l = { name: "昵称", level: "等级", spent: "累计消费", fashionCount: "时装", colorCards: "色卡", whiteDiamonds: "白钻", purpleDiamonds: "紫钻", signature: "个签" }; const n = prompt(`${l[k]}:`, appData.profile[k]); if (n !== null) { if(k === 'name' || k === 'signature') appData.profile[k] = n; else appData.profile[k] = parseInt(n) || 0; render(); } }
+        async function uploadAvatar() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { appData.profile.avatar = await compressImage(ev.target.result, 180, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
+        async function uploadBg() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { appData.profile.bgImage = await compressImage(ev.target.result, 700, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
+        function editObj(t, i, s) { let tg; if(t === 'group') tg = appData.groups.find(x => x.id === i); if(t === 'pool') tg = appData.cardPools.find(x => x.id === i); if(t === 'suit' || t === 'suitNote') tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === i); if(t === 'part') tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === s).parts.find(x => x.id === i); const n = prompt("编辑:", t === 'suitNote' ? tg.note : tg.name); if(n !== null) { if(t === 'suitNote') tg.note = n; else tg.name = n; render(); } }
+        function openMoveModal(s) { movingSuitId = s; const c = document.getElementById('move-pool-list'); c.innerHTML = appData.cardPools.map(p => `<div onclick="executeMoveSuit(${p.id})" class="p-3 bg-slate-50 hover:bg-primary hover:text-white mb-1 rounded-xl text-[10px] cursor-pointer">${p.name}</div>`).join(''); document.getElementById('move-suit-modal').classList.replace('hidden', 'flex'); }
+        function executeMoveSuit(t) { const s = appData.cardPools.find(p => p.id === currentPoolId), tp = appData.cardPools.find(p => p.id === t), idx = s.suits.findIndex(x => x.id === movingSuitId); const [st] = s.suits.splice(idx, 1); tp.suits.push(st); selectPoolAndNavigate(t); closeMoveModal(); }
+        function closeMoveModal() { document.getElementById('move-suit-modal').classList.replace('flex', 'hidden'); }
+        async function saveAsImage() { const el = document.getElementById('main-content'); const cv = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#f8fafc' }); const a = document.createElement('a'); a.download = `Export_${Date.now()}.png`; a.href = cv.toDataURL(); a.click(); }
+        async function uploadDashImg() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { appData.profile.dashImage = await compressImage(ev.target.result, 800, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
+
+        function renderSuits() {
+            const container = document.getElementById('main-content'), pool = appData.cardPools.find(p => p.id === currentPoolId);
+            if (!pool) return; if (pool.suits.length === 0) { container.innerHTML = `<button onclick="addSuit()" class="w-full py-16 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-[10px] font-black uppercase tracking-widest">+ 新增套装</button>`; return; }
+            container.innerHTML = pool.suits.map(suit => {
+                const total = suit.parts.length, owned = suit.parts.filter(p => p.checked).length, dyed = suit.parts.filter(p => p.dyed).length, vOwned = suit.vaneOwned || 0, vTotal = suit.vaneTotal || 0;
+                const isFullSet = total > 0 && owned === total, isFullVane = total > 0 && dyed === total, isBatch = batchSelection.suitId === suit.id;
+                return `
+                <div class="suit-item bg-white p-3 rounded-2xl border border-slate-100 shadow-sm">
+                    <div class="flex flex-col gap-2 mb-3">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h3 class="text-sm font-black text-slate-800" ondblclick="editObj('suit', ${suit.id})">${suit.name}</h3>
+                                    <div class="flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-0.5">
+                                        <span class="text-[10px] font-black text-slate-600">${owned}/${total}</span>
+                                        <div class="w-px h-2.5 bg-slate-300 mx-0.5"></div>
+                                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">标</span>
+                                        <div class="flex items-center">
+                                            <input type="number" value="${vOwned}" onchange="updateVane(${suit.id}, 'owned', this.value)" class="vane-input text-primary">
+                                            <span class="text-slate-300 text-[10px] mx-0.5">/</span>
+                                            <input type="number" value="${vTotal}" onchange="updateVane(${suit.id}, 'total', this.value)" class="vane-input text-slate-500">
+                                        </div>
+                                        ${isFullSet ? `<span class="status-tag-full">全齐</span>` : ''}
+                                        ${isFullVane ? `<span class="status-tag-vane">全拓</span>` : ''}
+                                    </div>
+                                </div>
+                                <p class="text-slate-400 text-[9px] mt-1 italic" ondblclick="editObj('suitNote', ${suit.id})">${suit.note || '备注...'}</p>
+                            </div>
+                            <button onclick="toggleBatchMode(${suit.id})" class="px-2.5 py-1.5 bg-primary/10 text-primary text-[10px] font-black rounded-xl uppercase tracking-tighter">整理</button>
+                        </div>
+                        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1">
+                            ${isBatch ? `<button onclick="createSuitFromSelection()" class="flex-1 py-2 bg-primary text-white text-[10px] font-bold rounded-xl">搬移</button><button onclick="toggleBatchMode(null)" class="px-3 py-2 bg-slate-100 text-slate-400 text-[10px] font-bold rounded-xl">取消</button>` : `<button onclick="suitAction(${suit.id}, 'check')" class="action-btn"><i class="fa fa-check"></i></button><button onclick="suitAction(${suit.id}, 'uncheck')" class="action-btn"><i class="fa fa-square-o"></i></button><div class="w-px h-3 bg-slate-100 mx-1"></div><button onclick="suitAction(${suit.id}, 'dye')" class="action-btn text-red-500"><i class="fa fa-magic"></i></button><button onclick="suitAction(${suit.id}, 'undye')" class="action-btn"><i class="fa fa-eraser"></i></button><div class="w-px h-3 bg-slate-100 mx-1"></div><button onclick="openMoveModal(${suit.id})" class="action-btn"><i class="fa fa-plane text-primary"></i></button><button onclick="addPart(${suit.id})" class="action-btn bg-primary/10 text-primary"><i class="fa fa-plus"></i></button><button onclick="deleteSuit(${suit.id})" class="action-btn text-slate-200"><i class="fa fa-trash"></i></button>`}
+                        </div>
+                    </div>
+                    <div class="part-grid" data-suit-id="${suit.id}">
+                        ${suit.parts.map(pt => `<div class="part-card ${pt.checked?'is-owned':''}" data-part-id="${pt.id}" onclick="${isBatch ? `selectPartForBatch(${pt.id})` : ''}">${isBatch && batchSelection.selectedIds.includes(pt.id) ? `<div class="absolute inset-0 bg-primary/30 rounded-lg flex items-center justify-center text-white z-10"><i class="fa fa-check-circle text-xl"></i></div>` : ''}<div class="part-img-box" onclick="${!isBatch ? `uploadImg(${suit.id}, ${pt.id})` : ''}">${pt.image ? `<img src="${pt.image}">` : `<i class="fa fa-camera text-slate-200 text-xs"></i>`}</div><div class="part-label" ondblclick="editObj('part', ${pt.id}, ${suit.id})">${pt.name}</div><div class="flex gap-1 w-full"><div class="custom-check check-owned ${pt.checked ? 'active' : ''}" onclick="${!isBatch ? `togglePart(${suit.id}, ${pt.id}, 'checked')` : ''}"><i class="fa fa-check"></i></div><div class="custom-check check-dyed ${pt.dyed ? 'active' : ''}" onclick="${!isBatch ? `togglePart(${suit.id}, ${pt.id}, 'dyed')` : ''}"><i class="fa fa-magic"></i></div></div><button onclick="deletePart(${suit.id}, ${pt.id})" class="absolute -top-1 -right-1 w-4 h-4 bg-white shadow rounded-full text-[10px] text-slate-300">×</button></div>`).join('')}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        init();
+    </script>
+</body>
+</html>
