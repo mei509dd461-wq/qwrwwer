@@ -304,6 +304,15 @@
             const p = appData.profile; const container = document.getElementById('main-content');
             container.innerHTML = `
                 <div class="py-4 space-y-6">
+                    <!-- 新增：首页说明文字区域 -->
+                    <div onclick="editProfile('homeNote')" class="relative p-4 bg-slate-50 border border-dashed border-slate-200 rounded-2xl cursor-pointer group hover:bg-white hover:border-primary/30 transition-all">
+                        <div class="absolute -top-2 left-4 px-2 bg-white text-[9px] font-black text-slate-400 uppercase tracking-tighter">Notice / 首页说明</div>
+                        <p class="text-xs font-bold text-slate-500 leading-relaxed italic text-center">
+                            ${p.homeNote || '点击此处编辑首页说明文字（此内容会随结构导出）...'}
+                        </p>
+                        <i class="fa fa-pencil absolute bottom-2 right-2 text-[9px] text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                    </div>
+
                     <div class="grid grid-cols-2 gap-4 text-center">
                         <div class="aspect-square bg-white shadow-sm p-4 rounded-3xl border border-slate-100 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all" onclick="editProfile('fashionCount')"><p class="text-xs text-red-500 font-black mb-2 uppercase tracking-tight">时装数量</p><div class="flex items-end justify-center gap-1"><span class="text-3xl font-black">${p.fashionCount || 0}</span><span class="text-slate-300 text-xs mb-1">件</span></div></div>
                         <div class="aspect-square bg-white shadow-sm p-4 rounded-3xl border border-slate-100 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all" onclick="editProfile('colorCards')"><p class="text-xs text-orange-500 font-black mb-2 uppercase tracking-tight">潮流色卡</p><div class="flex items-end justify-center gap-1"><span class="text-3xl font-black">${p.colorCards || 0}</span><span class="text-slate-300 text-xs mb-1">张</span></div></div>
@@ -430,7 +439,26 @@
         async function uploadImg(s, p) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { const tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === s).parts.find(x => x.id === p); tg.image = await compressImage(ev.target.result, 180, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
         function exportData() { const b = new Blob([JSON.stringify(appData)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `Backup_${new Date().toLocaleDateString()}.json`; a.click(); }
         async function clearAllData() { if(confirm("清空全部？")) { const tx = db.transaction([STORE_NAME], 'readwrite'); tx.objectStore(STORE_NAME).clear(); location.reload(); } }
-        function editProfile(k) { const l = { name: "昵称", level: "等级", spent: "累计消费", fashionCount: "时装", colorCards: "色卡", whiteDiamonds: "白钻", purpleDiamonds: "紫钻", signature: "个签" }; const n = prompt(`${l[k]}:`, appData.profile[k]); if (n !== null) { if(k === 'name' || k === 'signature') appData.profile[k] = n; else appData.profile[k] = parseInt(n) || 0; render(); } }
+        function editProfile(k) {
+            const l = { 
+                name: "昵称", 
+                level: "等级", 
+                spent: "累计消费", 
+                fashionCount: "时装", 
+                colorCards: "色卡", 
+                whiteDiamonds: "白钻", 
+                purpleDiamonds: "紫钻", 
+                signature: "个签",
+                homeNote: "首页说明文字" // 新增这一行
+            };
+            const n = prompt(`${l[k] || k}:`, appData.profile[k]); 
+            if (n !== null) { 
+                // homeNote 是字符串类型，像名字一样处理
+                if(k === 'name' || k === 'signature' || k === 'homeNote') appData.profile[k] = n; 
+                else appData.profile[k] = parseInt(n) || 0; 
+                render(); 
+            } 
+        }
         async function uploadAvatar() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { appData.profile.avatar = await compressImage(ev.target.result, 180, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
         async function uploadBg() { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { appData.profile.bgImage = await compressImage(ev.target.result, 700, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
         function editObj(t, i, s) { let tg; if(t === 'group') tg = appData.groups.find(x => x.id === i); if(t === 'pool') tg = appData.cardPools.find(x => x.id === i); if(t === 'suit' || t === 'suitNote') tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === i); if(t === 'part') tg = appData.cardPools.find(x => x.id === currentPoolId).suits.find(x => x.id === s).parts.find(x => x.id === i); const n = prompt("编辑:", t === 'suitNote' ? tg.note : tg.name); if(n !== null) { if(t === 'suitNote') tg.note = n; else tg.name = n; render(); } }
@@ -479,6 +507,75 @@
                     </div>
                 </div>`;
             }).join('');
+        }
+// --- 修复增强版：卡池仓库（带筛选、排序、移动、删除功能） ---
+        function openPoolPicker() {
+            renderPoolPickerGrid();
+            document.getElementById('pool-picker-modal').classList.replace('hidden', 'flex');
+        }
+
+        function closePoolPicker() {
+            document.getElementById('pool-picker-modal').classList.replace('flex', 'hidden');
+        }
+
+        function renderPoolPickerGrid() {
+            const grid = document.getElementById('pool-grid');
+            if (!grid) return;
+            
+            // 1. 筛选：只显示当前选中的分组下的卡池
+            let displayPools = [];
+            if (currentGroupId) {
+                displayPools = appData.cardPools.filter(p => Number(p.groupId) === Number(currentGroupId));
+            } else {
+                displayPools = appData.cardPools; // 如果在首页没选分组，显示全部
+            }
+
+            if (displayPools.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-10 text-center text-slate-300 text-xs italic">当前分组下暂无卡池</div>`;
+            } else {
+                grid.innerHTML = displayPools.map(p => {
+                    const group = appData.groups.find(g => Number(g.id) === Number(p.groupId));
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm relative cursor-move" data-pool-id="${p.id}">
+                            <div onclick="selectPoolAndNavigate(${p.id}); closePoolPicker();" class="cursor-pointer">
+                                <div class="text-[9px] text-primary font-black mb-1 uppercase tracking-tighter">${group ? group.name : '未知分组'}</div>
+                                <div class="text-sm font-black text-slate-700 truncate pr-16">${p.name}</div>
+                            </div>
+                            <!-- 右侧操作组：修改名称、移动分组(文件夹图标)、删除 -->
+                            <div class="absolute top-3 right-2 flex gap-1">
+                                <button onclick="editObj('pool', ${p.id})" class="w-6 h-6 bg-slate-50 text-slate-400 rounded-lg flex items-center justify-center text-[10px]">
+                                    <i class="fa fa-pencil"></i>
+                                </button>
+                                <button onclick="startMovePoolGroup(${p.id})" class="w-6 h-6 bg-slate-50 text-blue-500 rounded-lg flex items-center justify-center text-[10px]" title="移动到其他分组">
+                                    <i class="fa fa-folder-open"></i>
+                                </button>
+                                <button onclick="deletePool(${p.id})" class="w-6 h-6 bg-red-50 text-red-400 rounded-lg flex items-center justify-center text-[10px]">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                // 2. 启用长按拖拽排序
+                new Sortable(grid, {
+                    animation: 150,
+                    delay: 200,
+                    delayOnTouchOnly: true,
+                    onEnd: function () {
+                        // 获取当前显示的新顺序ID
+                        const newOrderIds = Array.from(grid.querySelectorAll('[data-pool-id]')).map(el => parseInt(el.dataset.poolId));
+                        
+                        // 为了不弄丢其他分组的卡池，先分离
+                        const otherPools = appData.cardPools.filter(p => !newOrderIds.includes(p.id));
+                        const currentSortedPools = newOrderIds.map(id => appData.cardPools.find(p => p.id === id));
+                        
+                        // 合并并保存
+                        appData.cardPools = [...otherPools, ...currentSortedPools];
+                        saveToDB();
+                    }
+                });
+            }
         }
         init();
     </script>
