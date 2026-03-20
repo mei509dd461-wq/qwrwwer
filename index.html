@@ -389,7 +389,27 @@
         async function uploadSuitCover(poolId, suitId) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async (e) => { const rd = new FileReader(); rd.onload = async (ev) => { const p = appData.cardPools.find(p => p.id === poolId); const s = p.suits.find(s => s.id === suitId); s.cover = await compressImage(ev.target.result, 320, 0.6); render(); }; rd.readAsDataURL(e.target.files[0]); }; i.click(); }
         function addPool() { const n = prompt("卡池名:"); if(n) { const id = Date.now(); const gid = Number(currentGroupId || appData.groups[0].id); appData.cardPools.push({ id, name: n, groupId: gid, pulls: 0, unitPrice: 0, suits: [] }); currentPoolId = id; render(); } }
         function initSortable() { const gb = document.getElementById('group-bar'); if(gb) new Sortable(gb, { animation: 150, delay: 1500, delayOnTouchOnly: true, onEnd: () => { const ids = Array.from(gb.querySelectorAll('.group-tag')).map(el => parseInt(el.dataset.id)); appData.groups.sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id)); saveToDB(); }}); if (currentPoolId && !batchSelection.suitId) document.querySelectorAll('.part-grid').forEach(el => { new Sortable(el, { animation: 150, delay: 1500, delayOnTouchOnly: true, onEnd: () => { const sid = parseInt(el.dataset.suitId), s = appData.cardPools.find(p => p.id === currentPoolId).suits.find(x => x.id === sid), ids = Array.from(el.children).map(c => parseInt(c.dataset.partId)); s.parts.sort((a,b) => ids.indexOf(a.id) - ids.indexOf(b.id)); saveToDB(); }}); }); }
-        function renderGroups() { const bar = document.getElementById('group-bar'); bar.innerHTML = `<div class="group-tag ${(!currentPoolId && !currentGroupId) ? 'active' : ''}" onclick="goHome()"><i class="fa fa-home"></i></div>` + appData.groups.map(g => `<div class="group-tag ${Number(g.id) === Number(currentGroupId) ? 'active' : ''}" data-id="${g.id}" onclick="switchGroup(${g.id})"><span>${g.name}</span>${Number(g.id) === Number(currentGroupId) ? `<i class="fa fa-trash-o opacity-20" onclick="deleteGroup(${g.id}, event)"></i>` : ''}</div>`).join('') + `<button onclick="addGroup()" class="w-7 h-7 bg-slate-100 rounded-lg text-slate-400">+</button>`; }
+        function renderGroups() {
+            const bar = document.getElementById('group-bar');
+            // 生成“首页/全部”图标
+            let html = `<div class="group-tag ${(!currentPoolId && !currentGroupId) ? 'active' : ''}" onclick="goHome()"><i class="fa fa-home"></i></div>`;
+            
+            // 生成各个分组标签
+            html += appData.groups.map(g => `
+                <div class="group-tag ${Number(g.id) === Number(currentGroupId) ? 'active' : ''}" 
+                     data-id="${g.id}" 
+                     onclick="switchGroup(${g.id})" 
+                     ondblclick="editObj('group', ${g.id})"> <!-- 这里加回了双击编辑功能 -->
+                    <span>${g.name}</span>
+                    ${Number(g.id) === Number(currentGroupId) ? `<i class="fa fa-trash-o opacity-20" onclick="deleteGroup(${g.id}, event)"></i>` : ''}
+                </div>
+            `).join('');
+
+            // 生成添加按钮
+            html += `<button onclick="addGroup()" class="w-7 h-7 bg-slate-100 rounded-lg text-slate-400">+</button>`;
+            
+            bar.innerHTML = html;
+        }
         function renderActivePool() { const p = appData.cardPools.find(x => x.id === currentPoolId); if (p) { document.getElementById('pool-stats-bar').classList.remove('hidden'); document.getElementById('active-pool-name').innerText = p.name; const pl = p.pulls || 0; document.getElementById('current-pool-pulls').value = pl; document.getElementById('current-pool-diamonds').innerText = (pl * DIAMOND_PER_PULL).toLocaleString(); document.getElementById('current-pool-pull-money').innerText = (pl * 6).toLocaleString(); const up = p.unitPrice || 0; document.getElementById('current-pool-unit-price').value = up; const tp = p.suits.reduce((s, x) => s + (x.parts ? x.parts.length : 0), 0); document.getElementById('current-pool-total-money').innerText = (up * tp).toLocaleString(); document.getElementById('pool-total-owned-parts').innerText = p.suits.reduce((s, x) => s + (x.parts ? x.parts.filter(pt => pt.checked).length : 0), 0); } }
         function triggerImport() { document.getElementById('file-input').click(); }
         document.getElementById('file-input').onchange = (e) => { const rd = new FileReader(); rd.onload = (ev) => { try { importTempData = JSON.parse(ev.target.result); document.getElementById('import-modal').classList.replace('hidden', 'flex'); } catch(err) { alert("文件错误"); } e.target.value = ''; }; rd.readAsText(e.target.files[0]); };
